@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ekmek Dağıtım Takip Programı</title>
+    <style>
+        * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
+        body { margin: 0; padding: 0 0 110px 0; background: #f1f5f9; color: #0f172a; }
+        header { background: #b45309; color: #fff; padding: 12px; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+        .wrap { max-width: 960px; margin: 0 auto; }
+        .top-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .title { font-size: 18px; font-weight: 800; margin: 0; }
+        .sub { font-size: 12px; color: #fde68a; }
+        .date-box { display: flex; align-items: center; gap: 4px; }
+        .date-box button, .date-box input { background: #78350f; color: #fff; border: 1px solid #d97706; border-radius: 6px; padding: 6px 8px; font-weight: 700; }
+        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+        .tab-btn { padding: 8px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer; font-size: 13px; }
+        .tab-active { background: #fff; color: #78350f; }
+        .tab-idle { background: #78350f; color: #fef3c7; }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+        .btn { border: none; border-radius: 7px; padding: 7px 10px; font-size: 12px; font-weight: 700; color: #fff; cursor: pointer; }
+        .btn-sky { background: #0284c7; }
+        .btn-rose { background: #e11d48; }
+        .btn-indigo { background: #4f46e5; }
+        .btn-emerald { background: #059669; }
+        .btn-dark { background: #334155; }
+        .card { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin: 12px; overflow: hidden; }
+        .card-head { background: #1e293b; color: #fff; padding: 8px 12px; font-weight: 800; font-size: 13px; display: flex; justify-content: space-between; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #cbd5e1; padding: 5px 6px; }
+        th { background: #f8fafc; font-weight: 800; text-align: center; }
+        th.left, td.left { text-align: left; font-weight: 700; }
+        .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+        .pair input { width: 100%; padding: 5px 3px; text-align: center; font-weight: 700; border: 1px solid #94a3b8; border-radius: 5px; }
+        .pair input.ret { border-color: #fda4af; background: #fff1f2; color: #9f1239; }
+        .subtotal td { background: #fef3c7; font-weight: 800; text-align: center; }
+        .hidden { display: none; }
+        footer { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; color: #fff; border-top: 3px solid #f59e0b; padding: 8px 12px; z-index: 20; }
+        .grand-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
+        .grand-box { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 6px; text-align: center; font-size: 12px; }
+        .route-bar { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin: 12px; padding: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+        .route-bar select, .route-bar input { padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 7px; font-weight: 700; }
+        @media print {
+            header, .tabs, .actions, .route-bar, footer, .no-print { display: none !important; }
+            body { padding: 0; background: #fff; }
+            .card { margin: 0 0 8px 0; border-radius: 0; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="wrap">
+            <div class="top-row">
+                <div>
+                    <h1 class="title">Ekmek Dağıtım</h1>
+                    <div id="statusText" class="sub">Hazır</div>
+                </div>
+                <div class="date-box">
+                    <button type="button" onclick="shiftDay(-1)">◀</button>
+                    <input type="date" id="dateInput">
+                    <button type="button" onclick="shiftDay(1)">▶</button>
+                </div>
+            </div>
+            <div class="tabs">
+                <button type="button" id="btnList" class="tab-btn tab-active" onclick="setView('list')">📋 Grup Listesi</button>
+                <button type="button" id="btnRoute" class="tab-btn tab-idle" onclick="setView('route')">🧭 Güzergah Sırası</button>
+            </div>
+            <div class="actions">
+                <button type="button" class="btn btn-sky" onclick="carryNextDay()">Sonraki Güne Aktar</button>
+                <button type="button" class="btn btn-indigo" onclick="window.print()">Yazdır / PDF Kaydet</button>
+                <button type="button" class="btn btn-emerald" onclick="copyText()">Özet Kopyala</button>
+                <button type="button" class="btn btn-rose" onclick="resetDay()">Sayıları Sıfırla</button>
+            </div>
+        </div>
+    </header>
+
+    <main id="listView" class="wrap"></main>
+
+    <section id="routeView" class="wrap hidden">
+        <div class="route-bar">
+            <select id="routeSelect"></select>
+            <input type="text" id="newRouteName" placeholder="Yeni güzergah adı...">
+            <button type="button" class="btn btn-dark" onclick="addRoute()">Güzergah Ekle</button>
+            <select id="addBranchSelect"></select>
+            <button type="button" class="btn btn-emerald" onclick="addBranchToRoute()">+ Durak Ekle</button>
+        </div>
+        <div id="routeCardWrap"></div>
+    </section>
+
+    <footer>
+        <div class="wrap">
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;">
+                <span>GENEL TOPLAM</span>
+                <span>VERİLEN: <span id="allGiven">0</span> | İADE: <span id="allReturn">0</span></span>
+            </div>
+            <div id="grandGrid" class="grand-grid"></div>
+        </div>
+    </footer>
+
+    <script>
+        var memStore = {};
+        function readStore(k) {
+            try { var v = window.localStorage.getItem(k); if (v !== null) return v; } catch (e) {}
+            return memStore[k] || null;
+        }
+        function writeStore(k, v) {
+            memStore[k] = String(v);
+            try { window.localStorage.setItem(k, String(v)); } catch (e) {}
+        }
+
+        function makeBranch(id, name) {
+            return { id: id, name: name, q: {}, r: {} };
+        }
+
+        var DEFAULT_DATA = {
+            breads: [
+                { id: 'maya', name: 'EK. MAYA' },
+                { id: 'kilcik', name: 'K. KILÇIK' },
+                { id: 'cesit', name: 'ÇEŞİT' }
+            ],
+            groups: [
+                { id: 'g1', name: 'SACİT BİM', branches: ['MERKEZ','CEVATPAŞA','KAMPÜS','SSK ESENLER','MEHMETÇİK','BARIŞ CAD. ESEN','YAHYA ÇAVUŞ','DEMİRCİOĞLU','TRUVA','PİRİ REİS','AZİZİYE','BARBAROS','TÜRKGÜCÜ','RÜZGARLI TEPE','TOKİ','ABİDE','PİRİŞTİNA'].map(function(n,i){return makeBranch('b1_'+i,n);}) },
+                { id: 'g2', name: 'UYSALLAR', branches: ['ESENLER 1','ESENLER 2','İNÖNÜ','BARBAROS UYS.','İNÖNÜ 2','KARACAÖREN'].map(function(n,i){return makeBranch('b2_'+i,n);}) },
+                { id: 'g3', name: 'ANAFARTALAR', branches: ['MER. S. PAZARI','ŞUBE 1 ESENLER','ŞUBE 2 SSK','ŞUBE 4 TAMAL K.','ŞUBE 5 60 MET.','ŞUBE 6 DÖRTYOL','ŞUBE 20 K.ÖREN','ŞUBE 21 17 GROS','ŞUBE 23 POSTACI'].map(function(n,i){return makeBranch('b3_'+i,n);}) },
+                { id: 'g4', name: 'SERBEST', branches: ['AKOL','ÇETİNKAYA','ERDOĞAN MAN','SEÇ MARKET','KÖMÜRCÜ','DORA','TEKÇE ŞARK.','PAPAĞAN','ÇERKEZOĞLU','KOBAK','BUTİK MARKET'].map(function(n,i){return makeBranch('b4_'+i,n);}) }
+            ],
+            routes: [
+                { id: 'r1', name: '1. GÜZERGAH', branchIds: ['b1_0','b1_1','b1_3','b2_0','b2_1','b3_1'] },
+                { id: 'r2', name: '2. GÜZERGAH', branchIds: ['b1_2','b1_11','b2_3','b1_8','b4_0','b4_3'] }
+            ]
+        };
+
+        function todayStr() {
+            var d = new Date();
+            var m = String(d.getMonth() + 1).padStart(2, '0');
+            var day = String(d.getDate()).padStart(2, '0');
+            return d.getFullYear() + '-' + m + '-' + day;
+        }
+
+        function shiftISO(iso, delta) {
+            var p = iso.split('-');
+            var dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]) + delta);
+            return dt.getFullYear() + '-' + String(dt.getMonth() + 1).padStart(2, '0') + '-' + String(dt.getDate()).padStart(2, '0');
+        }
+
+        function parseNum(raw) {
+            if (!raw) return { n: 0, plus: false };
+            var s = String(raw).trim();
+            if (!s) return { n: 0, plus: false };
+            var plus = s.indexOf('+') !== -1;
+            var parts = s.split('+');
+            var sum = 0;
+            for (var i = 0; i < parts.length; i++) {
+                var clean = parts[i].replace(/[^0-9.]/g, '');
+                if (clean) sum += parseFloat(clean) || 0;
+            }
+            return { n: sum, plus: plus };
+        }
+
+        function fmtNum(obj) {
+            return (Math.round(obj.n * 100) / 100) + (obj.plus ? '+' : '');
+        }
+
+        var curDate = todayStr();
+        var state = null;
+        var curView = 'list';
+        var curRouteId = 'r1';
+
+        function loadDay(d) {
+            var raw = readStore('ekmek_v4_' + d);
+            if (raw) {
+                try { return JSON.parse(raw); } catch (e) {}
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        function saveDay() {
+            writeStore('ekmek_v4_' + curDate, JSON.stringify(state));
+        }
+
+        function findBranch(bid) {
+            for (var g = 0; g < state.groups.length; g++) {
+                for (var b = 0; b < state.groups[g].branches.length; b++) {
+                    if (state.groups[g].branches[b].id === bid) {
+                        return { branch: state.groups[g].branches[b], group: state.groups[g] };
+                    }
+                }
+            }
+            return null;
+        }
+
+        function makePairCell(branch, breadId) {
+            var td = document.createElement('td');
+            var div = document.createElement('div');
+            div.className = 'pair';
+
+            var iq = document.createElement('input');
+            iq.type = 'text';
+            iq.placeholder = '-';
+            iq.value = branch.q[breadId] || '';
+            iq.oninput = function() { branch.q[breadId] = iq.value; saveDay(); refreshTotals(); };
+
+            var ir = document.createElement('input');
+            ir.type = 'text';
+            ir.className = 'ret';
+            ir.placeholder = 'İade';
+            ir.value = branch.r[breadId] || '';
+            ir.oninput = function() { branch.r[breadId] = ir.value; saveDay(); refreshTotals(); };
+
+            div.appendChild(iq);
+            div.appendChild(ir);
+            td.appendChild(div);
+            return td;
+        }
+
+        function renderList() {
+            var host = document.getElementById('listView');
+            host.innerHTML = '';
+            for (var g = 0; g < state.groups.length; g++) {
+                var grp = state.groups[g];
+                var card = document.createElement('div');
+                card.className = 'card';
+                card.innerHTML = '<div class="card-head"><span>' + grp.name + '</span><span>' + grp.branches.length + ' Şube</span></div>';
+
+                var tbl = document.createElement('table');
+                var thead = '<tr><th class="left">ŞUBE</th>';
+                for (var b = 0; b < state.breads.length; b++) {
+                    thead += '<th>' + state.breads[b].name + '<br><span style="font-size:10px;font-weight:600;">VER / İADE</span></th>';
+                }
+                thead += '</tr>';
+                tbl.innerHTML = thead;
+
+                for (var i = 0; i < grp.branches.length; i++) {
+                    var tr = document.createElement('tr');
+                    var nameTd = document.createElement('td');
+                    nameTd.className = 'left';
+                    nameTd.textContent = grp.branches[i].name;
+                    tr.appendChild(nameTd);
+                    for (var k = 0; k < state.breads.length; k++) {
+                        tr.appendChild(makePairCell(grp.branches[i], state.breads[k].id));
+                    }
+                    tbl.appendChild(tr);
+                }
+
+                var subTr = document.createElement('tr');
+                subTr.className = 'subtotal';
+                var subLabel = document.createElement('td');
+                subLabel.className = 'left';
+                subLabel.textContent = 'TOPLAM';
+                subTr.appendChild(subLabel);
+                for (var k2 = 0; k2 < state.breads.length; k2++) {
+                    var tdSub = document.createElement('td');
+                    tdSub.id = 'sub_' + grp.id + '_' + state.breads[k2].id;
+                    subTr.appendChild(tdSub);
+                }
+                tbl.appendChild(subTr);
+                card.appendChild(tbl);
+                host.appendChild(card);
+            }
+            refreshTotals();
+        }
+
+        function renderRoute() {
+            var sel = document.getElementById('routeSelect');
+            sel.innerHTML = '';
+            for (var i = 0; i < state.routes.length; i++) {
+                var opt = document.createElement('option');
+                opt.value = state.routes[i].id;
+                opt.textContent = state.routes[i].name + ' (' + state.routes[i].branchIds.length + ')';
+                if (state.routes[i].id === curRouteId) opt.selected = true;
+                sel.appendChild(opt);
+            }
+            sel.onchange = function() { curRouteId = sel.value; renderRoute(); };
+
+            var bSel = document.getElementById('addBranchSelect');
+            bSel.innerHTML = '';
+            for (var g = 0; g < state.groups.length; g++) {
+                for (var br = 0; br < state.groups[g].branches.length; br++) {
+                    var bo = document.createElement('option');
+                    bo.value = state.groups[g].branches[br].id;
+                    bo.textContent = state.groups[g].branches[br].name;
+                    bSel.appendChild(bo);
+                }
+            }
+
+            var rt = null;
+            for (var r = 0; r < state.routes.length; r++) {
+                if (state.routes[r].id === curRouteId) rt = state.routes[r];
+            }
+            if (!rt && state.routes.length > 0) { rt = state.routes[0]; curRouteId = rt.id; }
+
+            var wrap = document.getElementById('routeCardWrap');
+            wrap.innerHTML = '';
+            if (!rt) return;
+
+            var card = document.createElement('div');
+            card.className = 'card';
+            card.innerHTML = '<div class="card-head"><span>' + rt.name + '</span><span>Sıralı Dağıtım</span></div>';
+            var tbl = document.createElement('table');
+            var head = '<tr><th>#</th><th class="left">DURAK</th>';
+            for (var k = 0; k < state.breads.length; k++) {
+                head += '<th>' + state.breads[k].name + '<br><span style="font-size:10px;font-weight:600;">VER / İADE</span></th>';
+            }
+            head += '<th class="no-print">SIRA</th></tr>';
+            tbl.innerHTML = head;
+
+            for (var idx = 0; idx < rt.branchIds.length; idx++) {
+                var found = findBranch(rt.branchIds[idx]);
+                if (!found) continue;
+                var tr = document.createElement('tr');
+                tr.innerHTML = '<td style="text-align:center;font-weight:800;">' + (idx + 1) + '</td>';
+                var ntd = document.createElement('td');
+                ntd.className = 'left';
+                ntd.textContent = found.branch.name;
+                tr.appendChild(ntd);
+                for (var b2 = 0; b2 < state.breads.length; b2++) {
+                    tr.appendChild(makePairCell(found.branch, state.breads[b2].id));
+                }
+                var actTd = document.createElement('td');
+                actTd.className = 'no-print';
+                actTd.style.textAlign = 'center';
+                var upBtn = document.createElement('button');
+                upBtn.type = 'button';
+                upBtn.textContent = '▲';
+                upBtn.onclick = (function(i){ return function(){ moveStop(i, -1); }; })(idx);
+                var dnBtn = document.createElement('button');
+                dnBtn.type = 'button';
+                dnBtn.textContent = '▼';
+                dnBtn.onclick = (function(i){ return function(){ moveStop(i, 1); }; })(idx);
+                actTd.appendChild(upBtn);
+                actTd.appendChild(dnBtn);
+                tr.appendChild(actTd);
+                tbl.appendChild(tr);
+            }
+            card.appendChild(tbl);
+            wrap.appendChild(card);
+        }
+
+        function moveStop(idx, d) {
+            var rt = state.routes.find(function(x){ return x.id === curRouteId; });
+            if (!rt) return;
+            var t = idx + d;
+            if (t < 0 || t >= rt.branchIds.length) return;
+            var tmp = rt.branchIds[idx];
+            rt.branchIds[idx] = rt.branchIds[t];
+            rt.branchIds[t] = tmp;
+            saveDay();
+            renderRoute();
+        }
+
+        function addRoute() {
+            var inp = document.getElementById('newRouteName');
+            var nm = inp.value.trim().toUpperCase();
+            if (!nm) return;
+            var id = 'r_' + Date.now();
+            state.routes.push({ id: id, name: nm, branchIds: [] });
+            curRouteId = id;
+            inp.value = '';
+            saveDay();
+            renderRoute();
+        }
+
+        function addBranchToRoute() {
+            var rt = state.routes.find(function(x){ return x.id === curRouteId; });
+            var bid = document.getElementById('addBranchSelect').value;
+            if (rt && bid && rt.branchIds.indexOf(bid) === -1) {
+                rt.branchIds.push(bid);
+                saveDay();
+                renderRoute();
+            }
+        }
+
+        function refreshTotals() {
+            var gSum = {}, gRet = {};
+            for (var b = 0; b < state.breads.length; b++) {
+                gSum[state.breads[b].id] = { n: 0, plus: false };
+                gRet[state.breads[b].id] = { n: 0, plus: false };
+            }
+
+            for (var g = 0; g < state.groups.length; g++) {
+                var grp = state.groups[g];
+                var sMap = {}, rMap = {};
+                for (var k = 0; k < state.breads.length; k++) {
+                    sMap[state.breads[k].id] = { n: 0, plus: false };
+                    rMap[state.breads[k].id] = { n: 0, plus: false };
+                }
+                for (var i = 0; i < grp.branches.length; i++) {
+                    var br = grp.branches[i];
+                    for (var k2 = 0; k2 < state.breads.length; k2++) {
+                        var bid = state.breads[k2].id;
+                        var pq = parseNum(br.q[bid]);
+                        var pr = parseNum(br.r[bid]);
+                        sMap[bid].n += pq.n; if (pq.plus) sMap[bid].plus = true;
+                        rMap[bid].n += pr.n; if (pr.plus) rMap[bid].plus = true;
+                        gSum[bid].n += pq.n; if (pq.plus) gSum[bid].plus = true;
+                        gRet[bid].n += pr.n; if (pr.plus) gRet[bid].plus = true;
+                    }
+                }
+                for (var k3 = 0; k3 < state.breads.length; k3++) {
+                    var id3 = state.breads[k3].id;
+                    var cell = document.getElementById('sub_' + grp.id + '_' + id3);
+                    if (cell) cell.textContent = fmtNum(sMap[id3]) + ' / ' + fmtNum(rMap[id3]);
+                }
+            }
+
+            var grid = document.getElementById('grandGrid');
+            grid.innerHTML = '';
+            var totGiven = 0, totRet = 0;
+            for (var x = 0; x < state.breads.length; x++) {
+                var brd = state.breads[x];
+                totGiven += gSum[brd.id].n;
+                totRet += gRet[brd.id].n;
+                var box = document.createElement('div');
+                box.className = 'grand-box';
+                box.innerHTML = '<b>' + brd.name + '</b><br>VER: ' + fmtNum(gSum[brd.id]) + ' | İADE: ' + fmtNum(gRet[brd.id]);
+                grid.appendChild(box);
+            }
+            document.getElementById('allGiven').textContent = totGiven;
+            document.getElementById('allReturn').textContent = totRet;
+            document.getElementById('statusText').textContent = 'Tarih: ' + curDate;
+        }
+
+        function setView(v) {
+            curView = v;
+            document.getElementById('listView').className = v === 'list' ? 'wrap' : 'wrap hidden';
+            document.getElementById('routeView').className = v === 'route' ? 'wrap' : 'wrap hidden';
+            document.getElementById('btnList').className = v === 'list' ? 'tab-btn tab-active' : 'tab-btn tab-idle';
+            document.getElementById('btnRoute').className = v === 'route' ? 'tab-btn tab-active' : 'tab-btn tab-idle';
+            if (v === 'route') renderRoute(); else renderList();
+        }
+
+        function shiftDay(d) {
+            curDate = shiftISO(curDate, d);
+            document.getElementById('dateInput').value = curDate;
+            state = loadDay(curDate);
+            if (curView === 'route') renderRoute(); else renderList();
+        }
+
+        function carryNextDay() {
+            var nextD = shiftISO(curDate, 1);
+            var copy = JSON.parse(JSON.stringify(state));
+            for (var g = 0; g < copy.groups.length; g++) {
+                for (var b = 0; b < copy.groups[g].branches.length; b++) {
+                    copy.groups[g].branches[b].r = {};
+                }
+            }
+            curDate = nextD;
+            state = copy;
+            document.getElementById('dateInput').value = curDate;
+            saveDay();
+            if (curView === 'route') renderRoute(); else renderList();
+        }
+
+        function resetDay() {
+            for (var g = 0; g < state.groups.length; g++) {
+                for (var b = 0; b < state.groups[g].branches.length; b++) {
+                    state.groups[g].branches[b].q = {};
+                    state.groups[g].branches[b].r = {};
+                }
+            }
+            saveDay();
+            if (curView === 'route') renderRoute(); else renderList();
+        }
+
+        function copyText() {
+            var lines = ['EKMEK DAĞITIM (' + curDate + ')'];
+            for (var b = 0; b < state.breads.length; b++) {
+                var id = state.breads[b].id;
+                var sum = 0;
+                for (var g = 0; g < state.groups.length; g++) {
+                    for (var i = 0; i < state.groups[g].branches.length; i++) {
+                        sum += parseNum(state.groups[g].branches[i].q[id]).n;
+                    }
+                }
+                lines.push(state.breads[b].name + ': ' + sum);
+            }
+            var ta = document.createElement('textarea');
+            ta.value = lines.join('\n');
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+        }
+
+        var dInp = document.getElementById('dateInput');
+        dInp.value = curDate;
+        dInp.onchange = function() { curDate = dInp.value || todayStr(); state = loadDay(curDate); renderList(); };
+        state = loadDay(curDate);
+        renderList();
+    </script>
+</body>
+</html>
