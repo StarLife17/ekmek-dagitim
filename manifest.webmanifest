@@ -1,10 +1,26 @@
 {
-  "name": "Ekmek Dağıtım Takip",
+  "name": "Ekmek Dağıtım Takip Programı",
   "short_name": "Ekmek Dağıtım",
-  "start_url": "./ekmek_dagitim.html",
+  "description": "Günlük ekmek dağıtım, iade ve güzergah sıralama takip uygulaması.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#1e293b",
-  "icons": []
+  "orientation": "portrait",
+  "background_color": "#f1f5f9",
+  "theme_color": "#b45309",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
