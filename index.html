@@ -16,8 +16,8 @@
         .sub { font-size: 12px; color: #fde68a; }
         .date-box { display: flex; align-items: center; gap: 4px; }
         .date-box button, .date-box input { background: #78350f; color: #fff; border: 1px solid #d97706; border-radius: 6px; padding: 6px 8px; font-weight: 700; }
-        .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
-        .tab-btn { padding: 8px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer; font-size: 13px; }
+        .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+        .tab-btn { padding: 8px; border-radius: 8px; border: none; font-weight: 800; cursor: pointer; font-size: 12px; }
         .tab-active { background: #fff; color: #78350f; }
         .tab-idle { background: #78350f; color: #fef3c7; }
         .actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
@@ -46,10 +46,24 @@
         .hidden { display: none; }
         .manage-bar { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; margin: 12px; padding: 10px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
         .manage-bar select, .manage-bar input { padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 7px; font-weight: 700; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 12px; }
+        .kpi-box { background: #fff; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px; text-align: center; }
+        .kpi-val { font-size: 17px; font-weight: 800; margin-top: 4px; }
+        .badge { display: inline-block; padding: 3px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+        .badge-up { background: #dcfce7; color: #166534; }
+        .badge-down { background: #fee2e2; color: #991b1b; }
+        .badge-flat { background: #e2e8f0; color: #334155; }
+        .trend-list { padding: 10px 12px; font-size: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        .trend-col { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; }
+        .trend-col ul { margin: 6px 0 0 16px; padding: 0; }
+        .trend-col li { margin-bottom: 4px; }
         footer { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; color: #fff; border-top: 3px solid #f59e0b; padding: 8px 12px; z-index: 20; }
         .grand-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; }
         .grand-box { background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 6px; text-align: center; font-size: 11px; }
         .toast { position: fixed; bottom: 145px; left: 50%; transform: translateX(-50%); background: #065f46; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; z-index: 30; box-shadow: 0 4px 12px rgba(0,0,0,0.25); }
+        @media (max-width: 640px) {
+            .trend-list { grid-template-columns: 1fr; }
+        }
         @media print {
             header, .tabs, .actions, .manage-bar, footer, .no-print, .toast { display: none !important; }
             body { padding: 0; background: #fff; }
@@ -74,6 +88,7 @@
             <div class="tabs">
                 <button type="button" id="btnList" class="tab-btn tab-active" onclick="setView('list')">📋 Grup Listesi</button>
                 <button type="button" id="btnRoute" class="tab-btn tab-idle" onclick="setView('route')">🧭 Güzergah Sırası</button>
+                <button type="button" id="btnAnalytics" class="tab-btn tab-idle" onclick="setView('analytics')">📊 Satış & Analiz</button>
             </div>
             <div class="actions">
                 <button type="button" class="btn btn-sky" onclick="carryNextDay()">Sonraki Güne Aktar</button>
@@ -108,6 +123,26 @@
             <button type="button" class="btn btn-emerald" onclick="addBranchToRoute()">+ Durak Ekle</button>
         </div>
         <div id="routeCardWrap"></div>
+    </section>
+
+    <section id="analyticsView" class="wrap hidden">
+        <div class="manage-bar no-print">
+            <label style="font-size:12px;font-weight:800;">Artır İade Sınırı (%):</label>
+            <input type="number" id="incThreshold" value="5" min="0" max="100" style="width:72px;" onchange="renderAnalytics()">
+            <label style="font-size:12px;font-weight:800;">Azalt İade Sınırı (%):</label>
+            <input type="number" id="decThreshold" value="20" min="1" max="100" style="width:72px;" onchange="renderAnalytics()">
+            <select id="analyticsFilter" onchange="renderAnalytics()">
+                <option value="ALL">Tüm Şubeler</option>
+                <option value="INC">Ekmek Artırılacaklar</option>
+                <option value="DEC">Ekmek Azaltılacaklar</option>
+                <option value="UP">Satışı Artanlar</option>
+                <option value="DOWN">Satışı Düşenler</option>
+            </select>
+            <button type="button" class="btn btn-emerald" onclick="copyAnalyticsReport()">Analiz Özeti Kopyala</button>
+        </div>
+        <div id="analyticsKpi" class="kpi-grid"></div>
+        <div id="analyticsTrendCard" class="card"></div>
+        <div id="analyticsTableCard" class="card"></div>
     </section>
 
     <div id="toastBox" class="toast hidden"></div>
@@ -195,9 +230,12 @@
             return { n: sum, plus: plus };
         }
 
+        function round2(n) {
+            return Math.round(n * 100) / 100;
+        }
+
         function fmtNum(obj) {
-            var val = Math.round(obj.n * 100) / 100;
-            return val + (obj.plus ? '+' : '');
+            return round2(obj.n) + (obj.plus ? '+' : '');
         }
 
         var curDate = todayStr();
@@ -275,7 +313,7 @@
             grp.branches.push(makeBranch(id, nm));
             inp.value = '';
             saveDay();
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
             showToast(nm + ' şubesi eklendi');
         }
 
@@ -287,7 +325,7 @@
             state.breads.push({ id: id, name: nm });
             inp.value = '';
             saveDay();
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
             showToast(nm + ' eklendi');
         }
 
@@ -319,7 +357,7 @@
                 if (netEl) {
                     var qv = parseNum(iq.value).n;
                     var rv = parseNum(ir.value).n;
-                    var net = Math.round((qv - rv) * 100) / 100;
+                    var net = round2(qv - rv);
                     netEl.textContent = (qv || rv) ? ('Net: ' + net) : '';
                 }
                 saveDay();
@@ -506,6 +544,211 @@
             wrap.appendChild(card);
         }
 
+        function getBranchTotals(branch, breads) {
+            var ver = 0, iade = 0;
+            for (var b = 0; b < breads.length; b++) {
+                var id = breads[b].id;
+                ver += parseNum(branch.q[id]).n;
+                iade += parseNum(branch.r[id]).n;
+            }
+            ver = round2(ver);
+            iade = round2(iade);
+            var net = round2(ver - iade);
+            var rate = ver > 0 ? round2((iade / ver) * 100) : 0;
+            return { ver: ver, iade: iade, net: net, rate: rate };
+        }
+
+        function findPreviousNetMap() {
+            var map = {};
+            var prevDate = null;
+            try {
+                var dates = [];
+                for (var i = 0; i < window.localStorage.length; i++) {
+                    var k = window.localStorage.key(i);
+                    if (k && k.indexOf('ekmek_v4_') === 0) {
+                        var dStr = k.replace('ekmek_v4_', '');
+                        if (dStr < curDate) dates.push(dStr);
+                    }
+                }
+                dates.sort();
+                if (dates.length > 0) prevDate = dates[dates.length - 1];
+            } catch (e) {}
+
+            if (!prevDate) return { date: null, map: map };
+            var prevState = loadDay(prevDate);
+            for (var g = 0; g < prevState.groups.length; g++) {
+                for (var b = 0; b < prevState.groups[g].branches.length; b++) {
+                    var br = prevState.groups[g].branches[b];
+                    var t = getBranchTotals(br, prevState.breads);
+                    map[br.id] = t.net;
+                    map['__name__' + br.name] = t.net;
+                }
+            }
+            return { date: prevDate, map: map };
+        }
+
+        function buildAnalyticsRows() {
+            var incLim = parseFloat(document.getElementById('incThreshold').value);
+            var decLim = parseFloat(document.getElementById('decThreshold').value);
+            if (isNaN(incLim)) incLim = 5;
+            if (isNaN(decLim)) decLim = 20;
+
+            var prevInfo = findPreviousNetMap();
+            var rows = [];
+
+            for (var g = 0; g < state.groups.length; g++) {
+                var grp = state.groups[g];
+                for (var b = 0; b < grp.branches.length; b++) {
+                    var br = grp.branches[b];
+                    var t = getBranchTotals(br, state.breads);
+                    var hasPrev = Object.prototype.hasOwnProperty.call(prevInfo.map, br.id) || Object.prototype.hasOwnProperty.call(prevInfo.map, '__name__' + br.name);
+                    var prevNet = Object.prototype.hasOwnProperty.call(prevInfo.map, br.id)
+                        ? prevInfo.map[br.id]
+                        : (hasPrev ? prevInfo.map['__name__' + br.name] : null);
+                    var diff = prevNet !== null ? round2(t.net - prevNet) : null;
+
+                    var action = 'FLAT';
+                    var actionLabel = 'SABİT';
+                    if (t.ver > 0) {
+                        if (t.rate <= incLim) {
+                            action = 'INC';
+                            actionLabel = 'ARTIR ▲';
+                        } else if (t.rate >= decLim) {
+                            action = 'DEC';
+                            actionLabel = 'AZALT ▼';
+                        }
+                    }
+
+                    var trend = 'FLAT';
+                    if (diff !== null) {
+                        if (diff > 0) trend = 'UP';
+                        else if (diff < 0) trend = 'DOWN';
+                    }
+
+                    rows.push({
+                        groupName: grp.name,
+                        branchName: br.name,
+                        ver: t.ver,
+                        iade: t.iade,
+                        net: t.net,
+                        rate: t.rate,
+                        prevNet: prevNet,
+                        diff: diff,
+                        action: action,
+                        actionLabel: actionLabel,
+                        trend: trend
+                    });
+                }
+            }
+
+            return { rows: rows, prevDate: prevInfo.date };
+        }
+
+        function renderAnalytics() {
+            refreshGroupSelect();
+            var info = buildAnalyticsRows();
+            var allRows = info.rows;
+            var filterVal = document.getElementById('analyticsFilter').value;
+
+            var incCount = 0, decCount = 0, upRows = [], downRows = [];
+            for (var i = 0; i < allRows.length; i++) {
+                if (allRows[i].action === 'INC') incCount++;
+                if (allRows[i].action === 'DEC') decCount++;
+                if (allRows[i].trend === 'UP') upRows.push(allRows[i]);
+                if (allRows[i].trend === 'DOWN') downRows.push(allRows[i]);
+            }
+
+            var kpi = document.getElementById('analyticsKpi');
+            kpi.innerHTML =
+                '<div class="kpi-box"><div style="font-size:11px;font-weight:700;color:#475569;">ARTIR ÖNERİSİ</div><div class="kpi-val" style="color:#166534;">' + incCount + ' Şube</div></div>' +
+                '<div class="kpi-box"><div style="font-size:11px;font-weight:700;color:#475569;">AZALT ÖNERİSİ</div><div class="kpi-val" style="color:#991b1b;">' + decCount + ' Şube</div></div>' +
+                '<div class="kpi-box"><div style="font-size:11px;font-weight:700;color:#475569;">SATIŞI ARTAN</div><div class="kpi-val" style="color:#0284c7;">' + upRows.length + ' Şube</div></div>' +
+                '<div class="kpi-box"><div style="font-size:11px;font-weight:700;color:#475569;">SATIŞI DÜŞEN</div><div class="kpi-val" style="color:#b45309;">' + downRows.length + ' Şube</div></div>';
+
+            var trendCard = document.getElementById('analyticsTrendCard');
+            var compareLabel = info.prevDate ? ('Kıyas günü: ' + info.prevDate) : 'Kıyaslanacak önceki gün kaydı yok';
+            var upHtml = upRows.length
+                ? '<ul>' + upRows.map(function(x){ return '<li><b>' + x.branchName + '</b> (' + x.groupName + '): +' + x.diff + ' net (Net: ' + x.net + ')</li>'; }).join('') + '</ul>'
+                : '<div style="color:#64748b;margin-top:6px;">Artış gösteren şube kaydı yok.</div>';
+            var downHtml = downRows.length
+                ? '<ul>' + downRows.map(function(x){ return '<li><b>' + x.branchName + '</b> (' + x.groupName + '): ' + x.diff + ' net (Net: ' + x.net + ')</li>'; }).join('') + '</ul>'
+                : '<div style="color:#64748b;margin-top:6px;">Düşüş gösteren şube kaydı yok.</div>';
+
+            trendCard.innerHTML =
+                '<div class="card-head"><span>SATIŞ TREND RAPORU (ARTAN / DÜŞEN)</span><span>' + compareLabel + '</span></div>' +
+                '<div class="trend-list">' +
+                    '<div class="trend-col"><b style="color:#166534;">▲ Satışı Artan Şubeler</b>' + upHtml + '</div>' +
+                    '<div class="trend-col"><b style="color:#991b1b;">▼ Satışı Düşen Şubeler</b>' + downHtml + '</div>' +
+                '</div>';
+
+            var filtered = allRows.filter(function(r) {
+                if (filterVal === 'INC') return r.action === 'INC';
+                if (filterVal === 'DEC') return r.action === 'DEC';
+                if (filterVal === 'UP') return r.trend === 'UP';
+                if (filterVal === 'DOWN') return r.trend === 'DOWN';
+                return true;
+            });
+
+            var tblCard = document.getElementById('analyticsTableCard');
+            var bodyHtml = '';
+            for (var j = 0; j < filtered.length; j++) {
+                var row = filtered[j];
+                var badgeClass = row.action === 'INC' ? 'badge-up' : (row.action === 'DEC' ? 'badge-down' : 'badge-flat');
+                var diffText = row.diff === null ? '-' : ((row.diff > 0 ? '+' : '') + row.diff);
+                bodyHtml +=
+                    '<tr>' +
+                        '<td class="left">' + row.branchName + '<br><span style="font-size:10px;color:#64748b;">' + row.groupName + '</span></td>' +
+                        '<td style="text-align:center;font-weight:700;">' + row.ver + '</td>' +
+                        '<td style="text-align:center;font-weight:700;color:#9f1239;">' + row.iade + '</td>' +
+                        '<td style="text-align:center;font-weight:800;color:#065f46;">' + row.net + '</td>' +
+                        '<td style="text-align:center;font-weight:700;">%' + row.rate + '</td>' +
+                        '<td style="text-align:center;font-weight:700;">' + diffText + '</td>' +
+                        '<td style="text-align:center;"><span class="badge ' + badgeClass + '">' + row.actionLabel + '</span></td>' +
+                    '</tr>';
+            }
+
+            if (!bodyHtml) {
+                bodyHtml = '<tr><td colspan="7" style="text-align:center;padding:12px;color:#64748b;">Seçili filtreye uygun şube bulunamadı.</td></tr>';
+            }
+
+            tblCard.innerHTML =
+                '<div class="card-head"><span>ŞUBE BAZLI İADE & EKMEK ÖNERİ LİSTESİ</span><span>' + filtered.length + ' Kayıt</span></div>' +
+                '<table>' +
+                    '<tr><th class="left">ŞUBE</th><th>VER</th><th>İADE</th><th>NET</th><th>İADE %</th><th>FARK</th><th>ÖNERİ</th></tr>' +
+                    bodyHtml +
+                '</table>';
+        }
+
+        function copyAnalyticsReport() {
+            var info = buildAnalyticsRows();
+            var incList = [], decList = [], upList = [], downList = [];
+            for (var i = 0; i < info.rows.length; i++) {
+                var r = info.rows[i];
+                if (r.action === 'INC') incList.push(r.branchName + ' (%' + r.rate + ' iade)');
+                if (r.action === 'DEC') decList.push(r.branchName + ' (%' + r.rate + ' iade)');
+                if (r.trend === 'UP') upList.push(r.branchName + ' (+' + r.diff + ')');
+                if (r.trend === 'DOWN') downList.push(r.branchName + ' (' + r.diff + ')');
+            }
+            var lines = [
+                'SATIŞ & İADE ANALİZİ (' + curDate + ')',
+                'EKMEK ARTIRILACAKLAR: ' + (incList.length ? incList.join(', ') : 'Yok'),
+                'EKMEK AZALTILACAKLAR: ' + (decList.length ? decList.join(', ') : 'Yok'),
+                'SATIŞI ARTANLAR: ' + (upList.length ? upList.join(', ') : 'Yok'),
+                'SATIŞI DÜŞENLER: ' + (downList.length ? downList.join(', ') : 'Yok')
+            ];
+            var text = lines.join('\n');
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).catch(function() {});
+            }
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); } catch (e) {}
+            document.body.removeChild(ta);
+            showToast('Analiz özeti kopyalandı');
+        }
+
         function moveStop(idx, d) {
             var rt = state.routes.find(function(x){ return x.id === curRouteId; });
             if (!rt) return;
@@ -581,7 +824,7 @@
                     var id3 = state.breads[k3].id;
                     var cell = document.getElementById('sub_' + grp.id + '_' + id3);
                     if (cell) {
-                        var netSub = Math.round((sMap[id3].n - rMap[id3].n) * 100) / 100;
+                        var netSub = round2(sMap[id3].n - rMap[id3].n);
                         cell.textContent = fmtNum(sMap[id3]) + ' / ' + fmtNum(rMap[id3]) + ' / ' + netSub;
                     }
                 }
@@ -594,7 +837,7 @@
                 var brd = state.breads[x];
                 var gv = gSum[brd.id].n;
                 var rv = gRet[brd.id].n;
-                var nv = Math.round((gv - rv) * 100) / 100;
+                var nv = round2(gv - rv);
                 totGiven += gv;
                 totRet += rv;
                 var box = document.createElement('div');
@@ -602,27 +845,35 @@
                 box.innerHTML = '<b>' + brd.name + '</b><br>VER: ' + fmtNum(gSum[brd.id]) + ' | İADE: ' + fmtNum(gRet[brd.id]) + ' | NET: ' + nv;
                 grid.appendChild(box);
             }
-            var totNet = Math.round((totGiven - totRet) * 100) / 100;
-            document.getElementById('allGiven').textContent = Math.round(totGiven * 100) / 100;
-            document.getElementById('allReturn').textContent = Math.round(totRet * 100) / 100;
+            var totNet = round2(totGiven - totRet);
+            document.getElementById('allGiven').textContent = round2(totGiven);
+            document.getElementById('allReturn').textContent = round2(totRet);
             document.getElementById('allNet').textContent = totNet;
             document.getElementById('statusText').textContent = 'Tarih: ' + curDate;
+        }
+
+        function renderCurrentView() {
+            if (curView === 'route') renderRoute();
+            else if (curView === 'analytics') renderAnalytics();
+            else renderList();
         }
 
         function setView(v) {
             curView = v;
             document.getElementById('listView').className = v === 'list' ? 'wrap' : 'wrap hidden';
             document.getElementById('routeView').className = v === 'route' ? 'wrap' : 'wrap hidden';
+            document.getElementById('analyticsView').className = v === 'analytics' ? 'wrap' : 'wrap hidden';
             document.getElementById('btnList').className = v === 'list' ? 'tab-btn tab-active' : 'tab-btn tab-idle';
             document.getElementById('btnRoute').className = v === 'route' ? 'tab-btn tab-active' : 'tab-btn tab-idle';
-            if (v === 'route') renderRoute(); else renderList();
+            document.getElementById('btnAnalytics').className = v === 'analytics' ? 'tab-btn tab-active' : 'tab-btn tab-idle';
+            renderCurrentView();
         }
 
         function shiftDay(d) {
             curDate = shiftISO(curDate, d);
             document.getElementById('dateInput').value = curDate;
             state = loadDay(curDate);
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
         }
 
         function carryNextDay() {
@@ -638,7 +889,7 @@
             state = copy;
             document.getElementById('dateInput').value = curDate;
             saveDay();
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
             showToast(nextD + ' gününe aktarıldı');
         }
 
@@ -652,7 +903,7 @@
                 }
             }
             saveDay();
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
             showToast('Sayılar sıfırlandı');
         }
 
@@ -668,12 +919,16 @@
                         sumIade += parseNum(state.groups[g].branches[i].r[id]).n;
                     }
                 }
-                var net = Math.round((sumVer - sumIade) * 100) / 100;
+                sumVer = round2(sumVer);
+                sumIade = round2(sumIade);
+                var net = round2(sumVer - sumIade);
                 tVer += sumVer;
                 tIade += sumIade;
                 lines.push(state.breads[b].name + ' -> Ver: ' + sumVer + ' | İade: ' + sumIade + ' | Net: ' + net);
             }
-            var tNet = Math.round((tVer - tIade) * 100) / 100;
+            tVer = round2(tVer);
+            tIade = round2(tIade);
+            var tNet = round2(tVer - tIade);
             lines.push('GENEL -> Ver: ' + tVer + ' | İade: ' + tIade + ' | Net: ' + tNet);
 
             var text = lines.join('\n');
@@ -731,7 +986,7 @@
                         }
                         state = loadDay(curDate);
                     }
-                    if (curView === 'route') renderRoute(); else renderList();
+                    renderCurrentView();
                     showToast('Yedek geri yüklendi');
                 } catch (err) {
                     showToast('Geçersiz yedek dosyası');
@@ -746,7 +1001,7 @@
         dInp.onchange = function() {
             curDate = dInp.value || todayStr();
             state = loadDay(curDate);
-            if (curView === 'route') renderRoute(); else renderList();
+            renderCurrentView();
         };
         state = loadDay(curDate);
         renderList();
