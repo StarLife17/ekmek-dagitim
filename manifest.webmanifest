@@ -1,0 +1,10 @@
+{
+  "name": "Ekmek Dağıtım Takip",
+  "short_name": "Ekmek Dağıtım",
+  "start_url": "./ekmek_dagitim.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e293b",
+  "icons": []
+}
