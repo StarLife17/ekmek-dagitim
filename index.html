@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Ekmek Dağıtım Takip Programı</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <meta name="theme-color" content="#b45309">
     <style>
         * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
         body { margin: 0; padding: 0 0 110px 0; background: #f1f5f9; color: #0f172a; }
@@ -488,6 +490,12 @@
         dInp.onchange = function() { curDate = dInp.value || todayStr(); state = loadDay(curDate); renderList(); };
         state = loadDay(curDate);
         renderList();
+
+        if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('./sw.js').catch(function() {});
+            });
+        }
     </script>
 </body>
 </html>
